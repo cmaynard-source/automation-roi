@@ -269,7 +269,8 @@ main > section {
 }
 .pipe-fact {
   max-width: 30rem; padding: 1.1rem 1.3rem;
-  opacity: 0.55; transform: translateY(6px);
+  /* resting state still meets WCAG AA text contrast; active state brightens to full */
+  opacity: 0.78; transform: translateY(6px);
   transition: opacity 0.4s ease, transform 0.4s ease;
 }
 .pipe-sentinel:hover .pipe-fact { opacity: 1; }

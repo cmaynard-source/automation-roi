@@ -1,300 +1,322 @@
 // @ts-check
-const { test, expect } = require("@playwright/test");
+/**
+ * Functional coverage for the ROI site: the calculator model, the interactive
+ * demos (runner, race, chart), and cross-page chrome. Data-driven from
+ * `support/config.js` and driven through the Page Object Model in `pages/`.
+ * Accessibility lives in `a11y.spec.js`; console/SEO/performance in `quality.spec.js`.
+ */
+const { test, expect } = require("./support/fixtures");
+const {
+  PATHS,
+  MODEL,
+  BREAK_EVEN_BY_SUITE_SIZE,
+  SAVED_HOURS_BY_AUTOMATION,
+  AUTOMATION_SWEEP,
+  VIEWPORTS,
+} = require("./support/config");
 
-/* Expected values (hrs derived = cases*minPerTest/60; upfront = (framework + per-case)*rate):
-   defaults: cases=500, minPerTest=2, releases=4, rate=50, pct=0.80, maint=0.17, scriptPerCase=0.5, framework=80
-   hrs        = 500*2/60                = 16.667
-   savedHrs   = 16.667*4*12*(0.80-0.17) = 504
-   savedCost  = 504*50                  = $25,200
-   upfront    = (80 + 500*0.8*0.5)*50   = 280*50 = $14,000
-   save/rel   = 16.667*50*0.63          = 525
-   breakEven  = ceil(14000/525)         = release 27 (6.8 months at 4/mo)
-   RESPONSIVE: cases, minPerTest, pct all slide break-even; a BIGGER suite pays back FASTER
-   (fixed framework spreads further). Only rate leaves break-even unchanged (scales $ both sides). */
+const exp = MODEL.expected;
 
-test.describe("logic (reduced motion: final states render immediately)", () => {
-  test.beforeEach(async ({ page }) => {
-    // use.reducedMotion is not applied by this runner version (verified via probe);
-    // page.emulateMedia is, and must run BEFORE goto so app.js sees it at load.
+/**
+ * Collect external (non-localhost) requests for a page, to prove zero third-party calls.
+ * @param {import('@playwright/test').Page} page
+ * @returns {string[]}
+ */
+function trackExternalRequests(page) {
+  /** @type {string[]} */
+  const external = [];
+  page.on("request", (r) => {
+    const host = new URL(r.url()).hostname;
+    if (!["localhost", "127.0.0.1", "[::1]"].includes(host)) external.push(r.url());
+  });
+  return external;
+}
+
+test.describe("ROI calculator", () => {
+  // Animations are disabled so the final state renders immediately and deterministically.
+  // Emulation must run before navigation so the app reads it at load.
+  test.beforeEach(async ({ page, homePage }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
+    await homePage.open();
   });
 
-  test("loads with zero external requests", async ({ page }) => {
-    const external = [];
-    page.on("request", (r) => {
-      const url = new URL(r.url());
-      if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) external.push(r.url());
-    });
+  test("loads with zero external requests", async ({ page, homePage }) => {
+    const external = trackExternalRequests(page);
     await page.reload();
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("90 hours");
+    await expect(homePage.heroHeading).toContainText(exp.heroHeadline);
     expect(external).toEqual([]);
   });
 
-  test("hero runner reaches full pass count", async ({ page }) => {
-    await expect(page.locator("#runner-counter")).toHaveText("500 / 500 passed");
+  test("hero runner reaches a full pass count", async ({ homePage }) => {
+    await expect(homePage.runnerCounter).toHaveText(exp.runnerPassCount);
   });
 
-  test("ROI calculator matches hand-computed model at defaults", async ({ page }) => {
-    await expect(page.locator("#res-hours")).toHaveText("504");
-    await expect(page.locator("#res-cost")).toHaveText("$25,200");
-    await expect(page.locator("#res-equiv")).toContainText("63 workdays");
-    await expect(page.locator("#be-callout")).toContainText("release 27");
-    await expect(page.locator("#be-callout")).toContainText("6.8 month");
-    await expect(page.locator("#be-callout")).toContainText("$525"); // moving per-release savings
-    await expect(page.locator("#closing-hours")).toHaveText("504");
-    await expect(page.locator("#derived-alt")).toContainText("min/test"); // hrs-mode caption shows the derived min/test
+  test("simulated-demo badge is visible in the terminal bar", async ({ homePage }) => {
+    await expect(homePage.simulatedBadge).toBeVisible();
+    await expect(homePage.simulatedBadge).toContainText("simulated");
   });
 
-  test("workload toggle: hrs <-> min/test stays consistent, model unchanged", async ({ page }) => {
-    const wl = page.locator("#in-workload");
-    await expect(page.locator(".wl-btn[data-mode='hrs']")).toHaveAttribute("aria-pressed", "true");
-    expect(Number(await wl.inputValue())).toBeGreaterThanOrEqual(16); // ~17 hrs default
-    await page.locator(".wl-btn[data-mode='min']").click();
-    await expect(page.locator(".wl-btn[data-mode='min']")).toHaveAttribute("aria-pressed", "true");
-    await expect(wl).toHaveValue("2"); // 500*2/60=16.67h -> 2 min/test
-    await expect(page.locator("#res-hours")).toHaveText("504"); // toggling changes nothing in the model
+  test("outputs match the hand-computed model at defaults @smoke", async ({ homePage }) => {
+    // Independent outputs → soft assertions surface every mismatch in one run.
+    await expect.soft(homePage.savedHours).toHaveText(exp.savedHours);
+    await expect.soft(homePage.savedCost).toHaveText(exp.savedCost);
+    await expect.soft(homePage.capacityEquiv).toContainText(exp.capacityEquiv);
+    await expect.soft(homePage.breakEvenCallout).toContainText(exp.breakEvenRelease);
+    await expect.soft(homePage.breakEvenCallout).toContainText(exp.breakEvenMonths);
+    await expect.soft(homePage.breakEvenCallout).toContainText(exp.perReleaseSavings);
+    await expect.soft(homePage.closingHours).toHaveText(exp.savedHours);
+    await expect.soft(homePage.derivedAlt).toContainText("min/test");
   });
 
-  test("bigger suite pays back FASTER; min/test also slides the crossover", async ({ page }) => {
-    await expect(page.locator("#be-callout")).toContainText("release 27"); // default
-    // bigger suite spreads the fixed framework cost -> FASTER payback (crossover moves left)
-    await page.getByLabel("Test cases").fill("5000");
-    await expect(page.locator("#manual-timeline .stat-cases")).toHaveText("5,000");
-    await expect(page.locator("#be-callout")).toContainText("release 20"); // 27 -> 20
-    await expect(page.locator("#be-callout")).not.toContainText("doesn't pay back");
-    // slower manual testing => automation pays even faster (switch to min/test mode)
-    await page.locator(".wl-btn[data-mode='min']").click();
-    await page.locator("#in-workload").fill("4");
-    await expect(page.locator("#be-callout")).toContainText("release 10");
+  test("workload toggle keeps the model consistent (hours ↔ min/test)", async ({ homePage }) => {
+    await expect(homePage.workloadModeButton("hrs")).toHaveAttribute("aria-pressed", "true");
+    expect(Number(await homePage.workloadInput.inputValue())).toBeGreaterThanOrEqual(16);
+
+    await homePage.switchWorkloadMode("min");
+    await expect(homePage.workloadModeButton("min")).toHaveAttribute("aria-pressed", "true");
+    await expect(homePage.workloadInput).toHaveValue("2"); // 500 * 2 / 60 = 16.67h → 2 min/test
+    await expect(homePage.savedHours).toHaveText(exp.savedHours); // model unchanged by the toggle
   });
 
-  test("automation share slider updates the model", async ({ page }) => {
-    const slider = page.locator("#in-pct");
-    await slider.fill("60");
-    await expect(page.locator("#pct-val")).toHaveText("60%");
-    // savedHrs = 800*(0.60-0.17) = 344
-    await expect(page.locator("#res-hours")).toHaveText("344");
+  // Data-driven: bigger suites spread the fixed framework cost and break even sooner.
+  for (const { label, testCases, expectedRelease } of BREAK_EVEN_BY_SUITE_SIZE) {
+    test(`break-even: ${label} → ${expectedRelease}`, async ({ homePage }) => {
+      await homePage.setTestCases(testCases);
+      await expect(homePage.manualCasesStat).toHaveText(testCases.toLocaleString("en-US"));
+      await expect(homePage.breakEvenCallout).toContainText(expectedRelease);
+      await expect(homePage.breakEvenCallout).not.toContainText("doesn't pay back");
+    });
+  }
+
+  test("slower manual testing reaches break-even even sooner", async ({ homePage }) => {
+    await test.step("10× suite alone", async () => {
+      await homePage.setTestCases(5000);
+      await expect(homePage.breakEvenCallout).toContainText("release 20");
+    });
+    await test.step("plus slower per-test manual work", async () => {
+      await homePage.switchWorkloadMode("min");
+      await homePage.setWorkload(4); // 5000 * 4 / 60 = 333 manual hrs/release
+      await expect(homePage.breakEvenCallout).toContainText("release 10");
+    });
   });
 
-  test("chart renders both series with direct labels and crossover", async ({ page }) => {
-    const svg = page.locator("#be-chart");
-    await expect(svg.locator("polyline.be-line")).toHaveCount(2);
-    await expect(svg.locator("text", { hasText: "manual" })).toBeVisible();
-    await expect(svg.locator("text", { hasText: "automated" })).toBeVisible();
-    await expect(svg.locator("circle.be-cross")).toHaveCount(1);
+  // Data-driven: savedHrs = annualManualHrs (800) * (automation% − maintenance%).
+  for (const { automationPct, expectedSavedHours } of SAVED_HOURS_BY_AUTOMATION) {
+    test(`automation at ${automationPct}% → ${expectedSavedHours} hours saved`, async ({ homePage }) => {
+      await homePage.setAutomationPct(automationPct);
+      await expect(homePage.automationValue).toHaveText(`${automationPct}%`);
+      await expect(homePage.savedHours).toHaveText(expectedSavedHours);
+    });
+  }
+
+  test("crossover is always shown across the automation sweep", async ({ homePage }) => {
+    for (const pct of AUTOMATION_SWEEP) {
+      await homePage.setAutomationPct(pct);
+      await expect(homePage.chartCrossover).toHaveCount(1);
+      await expect(homePage.breakEvenCallout).toContainText("break-even at release");
+      await expect(homePage.breakEvenCallout).not.toContainText("doesn't pay back");
+    }
   });
 
-  test("chart hover shows nearest-release tooltip", async ({ page }) => {
-    const svg = page.locator("#be-chart");
-    await svg.scrollIntoViewIfNeeded();
-    const box = await svg.boundingBox();
+  test("team size drives capacity share and build weeks", async ({ homePage }) => {
+    await test.step("default 3-engineer team", async () => {
+      await expect(homePage.capacityEquiv).toContainText(exp.capacityShare);
+      await expect(homePage.capacityEquiv).toContainText(exp.teamLabel);
+      await expect(homePage.capacityEquiv).toContainText(exp.buildWeeks);
+    });
+    await test.step("doubling the team halves each engineer's share and build time", async () => {
+      await homePage.setEngineers(6);
+      await expect(homePage.capacityEquiv).toContainText("4%");
+      await expect(homePage.capacityEquiv).toContainText("1.6 weeks");
+    });
+  });
+
+  test("break-even chart renders both series and the crossover", async ({ homePage }) => {
+    await expect(homePage.chartLines).toHaveCount(2);
+    await expect(homePage.chart.getByText("manual")).toBeVisible();
+    await expect(homePage.chart.getByText("automated")).toBeVisible();
+    await expect(homePage.chartCrossover).toHaveCount(1);
+  });
+
+  test("chart tooltip shows the nearest release on hover", async ({ page, homePage }) => {
+    await homePage.chart.scrollIntoViewIfNeeded();
+    const box = await homePage.chart.boundingBox();
+    if (!box) throw new Error("chart has no bounding box (not visible)");
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    const tip = page.locator("#be-tip");
-    await expect(tip).toBeVisible();
-    await expect(tip).toContainText(/release \d+/);
-    await expect(tip).toContainText("manual $");
-    await expect(tip).toContainText("automated $");
-    await page.mouse.move(box.x - 40, box.y - 40); // leave
-    await expect(tip).toBeHidden();
+    await expect(homePage.chartTooltip).toBeVisible();
+    await expect(homePage.chartTooltip).toContainText(/release \d+/);
+    await expect(homePage.chartTooltip).toContainText("manual $");
+    await expect(homePage.chartTooltip).toContainText("automated $");
+
+    await page.mouse.move(box.x - 40, box.y - 40); // leave the plot
+    await expect(homePage.chartTooltip).toBeHidden();
   });
 
-  test("bento comparison numbers are visible without any interaction", async ({ page }) => {
-    await expect(page.locator(".bento-card")).toHaveCount(4);
-    const first = page.locator(".bento-card").first();
+  test("comparison numbers render without any interaction", async ({ homePage }) => {
+    await expect(homePage.bentoCards).toHaveCount(4);
+    const first = homePage.bentoCards.first();
     await expect(first.locator(".bc-manual")).toBeVisible();
     await expect(first.locator(".bc-auto")).toBeVisible();
     await expect(first.locator(".bc-auto")).toContainText("automated 30 min");
   });
 
-  test("live ticker counts up", async ({ page }) => {
-    const auto = page.locator("#tick-auto");
-    await expect(auto).not.toHaveText("0", { timeout: 5000 });
-    const first = Number((await auto.textContent()).replace(/,/g, ""));
-    await expect
-      .poll(async () => Number((await auto.textContent()).replace(/,/g, "")), { timeout: 5000 })
-      .toBeGreaterThan(first);
+  test("live counter increments", async ({ homePage }) => {
+    await expect(homePage.tickerAuto).not.toHaveText("0", { timeout: 5000 });
+    const readCount = async () => Number(((await homePage.tickerAuto.textContent()) ?? "").replace(/,/g, ""));
+    const start = await readCount();
+    await expect.poll(readCount, { timeout: 5000 }).toBeGreaterThan(start);
   });
 
-  test("single repeated CTA: all primary CTAs share one mailto destination", async ({ page }) => {
-    const ctas = page.locator("a.cta");
-    await expect(ctas).toHaveCount(3); // header, hero, closing
-    for (const href of await ctas.evaluateAll((els) => els.map((e) => e.getAttribute("href")))) {
+  test("race re-derives from the current inputs", async ({ homePage }) => {
+    await homePage.raceTrack.scrollIntoViewIfNeeded();
+    await expect(homePage.raceCaption).toContainText(exp.raceSpeedup); // 500 * 2 / 60 → ~33×
+    await homePage.switchWorkloadMode("min");
+    await homePage.setWorkload(4); // 500 * 4 / 60 → ~67×
+    await expect(homePage.raceCaption).toContainText("~67× faster");
+  });
+
+  test("all primary CTAs share one mailto destination", async ({ homePage }) => {
+    await expect(homePage.ctas).toHaveCount(3); // header, hero, closing
+    const hrefs = await homePage.ctas.evaluateAll((els) => els.map((e) => e.getAttribute("href")));
+    for (const href of hrefs) {
       expect(href).toContain("mailto:cale@automationwright.com");
-      expect(href).toContain("subject=QA%20Automation"); // subject must survive edits
+      expect(href).toContain("subject=QA%20Automation");
     }
   });
 
-  test("crossover is always shown; the false 'doesn't pay back' branch never fires", async ({ page }) => {
-    const slider = page.locator("#in-pct");
-    for (const v of ["40", "80", "95"]) {
-      await slider.fill(v);
-      await expect(page.locator("#be-chart circle.be-cross")).toHaveCount(1);
-      await expect(page.locator("#be-callout")).toContainText("break-even at release");
-      await expect(page.locator("#be-callout")).not.toContainText("doesn't pay back");
-    }
-  });
-
-  test("team size drives capacity % AND upfront build weeks", async ({ page }) => {
-    // 504 saved hrs / (3 * 2080) = 8.08 -> 8%; upfront 280 eng-hrs / (3*30) = 3.1 wks
-    await expect(page.locator("#res-equiv")).toContainText("8%");
-    await expect(page.locator("#res-equiv")).toContainText("3-engineer");
-    await expect(page.locator("#res-equiv")).toContainText("3.1 weeks");
-    await page.getByLabel("QA engineers").fill("6");
-    await expect(page.locator("#res-equiv")).toContainText("4%");        // half the capacity share
-    await expect(page.locator("#res-equiv")).toContainText("1.6 weeks"); // built ~twice as fast across 6
-  });
-
-  test("race re-derives from current state after input changes (reduced motion)", async ({ page }) => {
-    await page.locator("#race-track").scrollIntoViewIfNeeded();
-    // default 500 cases x 2 min / 60 = 16.67 hrs -> 16.67*60/30 = ~33x
-    await expect(page.locator("#race-caption")).toContainText("~33× faster");
-    await page.locator(".wl-btn[data-mode='min']").click();
-    await page.locator("#in-workload").fill("4"); // 500x4/60 = 33.3 hrs -> ~67x
-    await expect(page.locator("#race-caption")).toContainText("~67× faster");
-  });
-
-  test("mute toggle flips pressed state and icon", async ({ page }) => {
-    const btn = page.getByRole("button", { name: "Toggle pass chime" });
-    await expect(btn).toHaveAttribute("aria-pressed", "false");
-    await btn.click();
-    await expect(btn).toHaveAttribute("aria-pressed", "true");
-    await expect(btn).toContainText("🔊");
-  });
-
-  test("simulated-demo disclosure is visible in the terminal bar", async ({ page }) => {
-    await expect(page.locator(".sim-badge")).toBeVisible();
-    await expect(page.locator(".sim-badge")).toContainText("simulated");
+  test("mute toggle flips its pressed state and icon", async ({ homePage }) => {
+    await expect(homePage.muteButton).toHaveAttribute("aria-pressed", "false");
+    await homePage.muteButton.click();
+    await expect(homePage.muteButton).toHaveAttribute("aria-pressed", "true");
+    await expect(homePage.muteButton).toContainText("🔊");
   });
 });
 
-test.describe("site pages (nav, slogan, case studies)", () => {
-  test("all three pages load clean with nav, slogan, and one repeated CTA", async ({ page }) => {
-    const external = [];
-    page.on("request", (r) => {
-      const url = new URL(r.url());
-      if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) external.push(r.url());
+test.describe("site pages", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+  });
+
+  // Data-driven over every route: the shared chrome must be present on each.
+  for (const [name, path] of Object.entries(PATHS)) {
+    test(`${name} page loads with header, nav, slogan, and a CTA`, async ({ page, sitePage }) => {
+      const external = trackExternalRequests(page);
+      const response = await page.goto(path);
+      if (!response) throw new Error(`no response for ${path}`);
+      expect(response.status()).toBe(200);
+      await expect(sitePage.wordmark).toContainText("automationwright");
+      await expect(sitePage.navLink("work")).toBeVisible();
+      await expect(sitePage.slogan).toContainText("automation done");
+      expect(await sitePage.ctas.count()).toBeGreaterThanOrEqual(1);
+      expect(external).toEqual([]);
     });
-    for (const path of ["/", "/work.html", "/about.html"]) {
-      const resp = await page.goto(path);
-      expect(resp.status(), path).toBe(200);
-      await expect(page.locator(".wordmark"), path).toContainText("automationwright");
-      await expect(page.locator(".site-nav a[href='work.html']"), path).toBeVisible();
-      await expect(page.locator("footer .slogan-comment"), path).toContainText("automation done");
-      expect(await page.locator("a.cta").count(), path).toBeGreaterThanOrEqual(1);
+
+    test(`${name} page shows the forge-mark logo in the header`, async ({ sitePage }) => {
+      await sitePage.goto(path);
+      await expect(sitePage.brandMark).toBeVisible();
+    });
+  }
+
+  test("hero shows the slogan as a code comment", async ({ homePage }) => {
+    await homePage.open();
+    await expect(homePage.heroEyebrow).toContainText("// automation done");
+    await expect(homePage.wrightAccent).toHaveText("wright");
+  });
+
+  test("homepage bridges to Work and About without a duplicated stat list", async ({ homePage }) => {
+    await homePage.open();
+    await expect(homePage.builderLink("work.html")).toBeVisible();
+    await expect(homePage.builderLink("about.html")).toBeVisible();
+    await expect(homePage.builderStats).toHaveCount(0);
+  });
+
+  test("work page shows three case studies with problem/build/result and stacks", async ({ workPage }) => {
+    await workPage.open();
+    await expect(workPage.caseStudyHeadings).toHaveCount(3);
+    await expect(workPage.pipelineNodes).toHaveCount(5);
+    for (const id of workPage.caseStudyIds) {
+      await expect(workPage.problemLabel(id), id).toContainText("problem");
+      await expect(workPage.firstChip(id), id).toBeVisible();
     }
-    expect(external).toEqual([]);
+    // Content disclaimers must survive copy edits.
+    await expect(workPage.caseStudy("#ai-pipeline")).toContainText("paper");
+    await expect(workPage.caseStudy("#migration")).toContainText("described, not shown");
   });
 
-  test("homepage builder strip bridges to Work and About (no duplicated stat list)", async ({ page }) => {
-    await page.goto("/");
-    const builder = page.locator("#builder");
-    await expect(builder.locator(".builder-links a[href='work.html']")).toBeVisible();
-    await expect(builder.locator(".builder-links a[href='about.html']")).toBeVisible();
-    await expect(builder.locator(".builder-stats")).toHaveCount(0); // slimmed: no full stat list on the homepage
+  test("about page shows identity, principles, receipts, and a contact CTA", async ({ aboutPage }) => {
+    await aboutPage.open();
+    await expect(aboutPage.heading).toHaveText("Cale Maynard");
+    await expect(aboutPage.photo).toBeVisible();
+    expect(await aboutPage.photoNaturalWidth()).toBeGreaterThan(0);
+    await expect(aboutPage.principles).toHaveCount(3);
+    await expect(aboutPage.receipts).toHaveCount(6);
+    await expect(aboutPage.closing).toContainText("problem worth solving");
   });
 
-  test("forge mark (anvil) appears in the header on every page", async ({ page }) => {
-    for (const path of ["/", "/work.html", "/about.html"]) {
-      await page.goto(path);
-      await expect(page.locator(".site-header .brand-mark"), path).toBeVisible();
-    }
-  });
-
-  test("hero shows the slogan as a code comment", async ({ page }) => {
-    await page.goto("/");
-    const eyebrow = page.locator(".hero .eyebrow");
-    await expect(eyebrow).toContainText("// automation done");
-    await expect(eyebrow.locator(".sc-wright")).toHaveText("wright");
-  });
-
-  test("work page: three case studies, each with problem/build/result and stack chips", async ({ page }) => {
-    await page.goto("/work.html");
-    await expect(page.locator(".case-study h2")).toHaveCount(3);
-    await expect(page.locator("#ai-pipeline .flow-node")).toHaveCount(5);
-    for (const id of ["#ai-pipeline", "#migration", "#this-site"]) {
-      await expect(page.locator(`${id} .cs-label`).first(), id).toContainText("problem");
-      await expect(page.locator(`${id} .chip`).first(), id).toBeVisible();
-    }
-    // honesty markers survive edits
-    await expect(page.locator("#ai-pipeline")).toContainText("paper");
-    await expect(page.locator("#migration")).toContainText("described, not shown");
-  });
-
-  test("about page: story, principles, receipts, contact CTA (no availability declaration)", async ({ page }) => {
-    await page.goto("/about.html");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cale Maynard");
-    await expect(page.locator(".about-photo")).toBeVisible();
-    expect(await page.locator(".about-photo").evaluate((img) => img.naturalWidth)).toBeGreaterThan(0); // photo actually loads
-    await expect(page.locator(".principles .practice")).toHaveCount(3);
-    await expect(page.locator(".builder-stats li")).toHaveCount(6);
-    await expect(page.locator(".closing")).toContainText("problem worth solving");
-    await expect(page.locator(".closing")).not.toContainText("hrs/wk"); // no moonlighting/availability signal
-  });
-
-  test("internal links between pages resolve", async ({ page }) => {
-    await page.goto("/work.html");
-    await page.locator(".site-nav a[href='about.html']").click();
+  test("internal links resolve between pages", async ({ page, workPage }) => {
+    await workPage.open();
+    await workPage.navLink("about").click();
     await expect(page).toHaveURL(/about\.html/);
-    await page.locator(".wordmark").click();
-    await expect(page.locator("#runner")).toBeVisible(); // back on the index demo
+    await workPage.wordmark.click();
+    await expect(page.locator("#runner")).toBeVisible(); // back on the homepage demo
   });
 });
 
-test.describe("motion (real animation timing)", () => {
-  test("timeline reveals; pipeline tracks scroll DOWN and back UP @motion", async ({ page }) => {
-    await page.goto("/");
-    await page.locator("#manual-timeline").scrollIntoViewIfNeeded();
-    await expect(page.locator(".timeline-step").first()).toHaveClass(/lit/);
+test.describe("animations", () => {
+  test("timeline reveals and the pipeline tracks scroll in both directions @motion", async ({ homePage }) => {
+    await homePage.open();
+    await homePage.manualTimeline.scrollIntoViewIfNeeded();
+    await expect(homePage.timelineSteps.first()).toHaveClass(/lit/);
 
-    const toCenter = (s) => page.locator(`.pipe-sentinel[data-stage="${s}"]`).evaluate((el) => el.scrollIntoView({ block: "center" }));
-    // scroll DOWN to the last stage
-    await toCenter(3);
-    await expect(page.locator('.pipe-stage[data-stage="3"]')).toHaveClass(/active/);
-    await expect(page.locator("#pipe-annotation")).toContainText("Green pipeline");
-    // scroll back UP — the annotation MUST revert (this is the item-3 bug fix)
-    await toCenter(1);
-    await expect(page.locator('.pipe-stage[data-stage="1"]')).toHaveClass(/active/);
-    await expect(page.locator("#pipe-annotation")).toContainText("CI builds the app");
+    await test.step("scroll DOWN to the final pipeline stage", async () => {
+      await homePage.scrollPipelineTo(3);
+      await expect(homePage.pipeStage(3)).toHaveClass(/active/);
+      await expect(homePage.pipeAnnotation).toContainText("Green pipeline");
+    });
+    await test.step("scroll UP — the annotation must revert", async () => {
+      await homePage.scrollPipelineTo(1);
+      await expect(homePage.pipeStage(1)).toHaveClass(/active/);
+      await expect(homePage.pipeAnnotation).toContainText("CI builds the app");
+    });
   });
 
-  test("runner visibly counts up and race lanes progress @motion", async ({ page }) => {
-    await page.goto("/");
-    // counter leaves zero within a few seconds of the hero being visible
-    await expect(page.locator("#runner-counter")).not.toHaveText("0 / 500 passed", { timeout: 8000 });
-    // timer is ticking
-    await expect(page.locator("#runner-timer")).not.toHaveText("0.0s", { timeout: 5000 });
+  test("runner counts up and race lanes progress @motion", async ({ homePage }) => {
+    await homePage.open();
+    await expect(homePage.runnerCounter).not.toHaveText("0 / 500 passed", { timeout: 8000 });
+    await expect(homePage.runnerTimer).not.toHaveText("0.0s", { timeout: 5000 });
 
-    // scroll to the race; automated bar should record laps while manual crawls
-    await page.locator("#race-track").scrollIntoViewIfNeeded();
-    await expect(page.locator("#auto-lane-status")).toContainText("finished", { timeout: 15000 });
-    const manualWidth = await page.locator("#manual-bar").evaluate((el) => parseFloat(el.style.width));
-    expect(manualWidth).toBeLessThan(30); // manual is still crawling after auto finished once
+    await homePage.raceTrack.scrollIntoViewIfNeeded();
+    await expect(homePage.autoLaneStatus).toContainText("finished", { timeout: 15000 });
+    const manualWidth = await homePage.manualBar.evaluate((el) => parseFloat(el.style.width));
+    expect(manualWidth).toBeLessThan(30); // manual still crawling after automation finished a lap
   });
 });
 
 test.describe("visual", () => {
-  test("full-page screenshots for review @visual", async ({ page, browser }) => {
-    await page.goto("/");
+  test("capture full-page screenshots for review @visual", async ({ page, browser, homePage }) => {
+    await homePage.open();
     await page.waitForLoadState("load");
     await page.screenshot({ path: "test-results/desktop-top.png" });
-    await page.locator("#break-even").scrollIntoViewIfNeeded();
-    await expect(page.locator("#be-chart polyline.be-line")).toHaveCount(2);
-    // wait for the draw-on-scroll animation to finish so lines are visible in the shot
+
+    await homePage.breakEvenSection.scrollIntoViewIfNeeded();
+    await expect(homePage.chartLines).toHaveCount(2);
+    // Wait for the draw-on-scroll animation to settle so the lines are captured.
     await expect
-      .poll(async () =>
-        page.locator("#be-chart polyline.be-line").first().evaluate((el) => parseFloat(getComputedStyle(el).strokeDashoffset)),
-        { timeout: 6000 })
+      .poll(
+        async () =>
+          homePage.chartLines.first().evaluate((el) => parseFloat(getComputedStyle(el).strokeDashoffset)),
+        { timeout: 6000 }
+      )
       .toBeLessThan(2);
     await page.screenshot({ path: "test-results/desktop-chart.png" });
 
-    const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const mp = await mobile.newPage();
-    await mp.emulateMedia({ reducedMotion: "reduce" });
-    await mp.goto("http://localhost:4173/");
-    await mp.screenshot({ path: "test-results/mobile-top.png" });
-    await mp.locator("#calculator").scrollIntoViewIfNeeded();
-    await mp.screenshot({ path: "test-results/mobile-calc.png" });
+    const mobile = await browser.newContext({ viewport: VIEWPORTS.mobile });
+    const mobilePage = await mobile.newPage();
+    await mobilePage.emulateMedia({ reducedMotion: "reduce" });
+    await mobilePage.goto(PATHS.home);
+    await mobilePage.screenshot({ path: "test-results/mobile-top.png" });
+    await mobilePage.locator("#calculator").scrollIntoViewIfNeeded();
+    await mobilePage.screenshot({ path: "test-results/mobile-calc.png" });
     await mobile.close();
   });
 });

@@ -1,22 +1,27 @@
 {
   "name": "automation-roi",
   "version": "1.0.0",
-  "description": "Interactive test-automation ROI calculator — covered by its own Playwright suite.",
+  "description": "Interactive test-automation ROI calculator — covered by its own Playwright suite (functional, accessibility, cross-browser).",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "report": "playwright show-report",
+    "report:release": "node scripts/generate-release-report.js"
   },
   "keywords": [
     "playwright",
     "test-automation",
-    "qa",
     "sdet",
-    "roi",
+    "qa",
+    "accessibility",
+    "page-object-model",
     "ci-cd"
   ],
   "author": "Cale Maynard",
   "license": "MIT",
   "type": "commonjs",
   "devDependencies": {
+    "@axe-core/playwright": "^4.12.1",
     "@playwright/test": "^1.61.1"
   }
 }
