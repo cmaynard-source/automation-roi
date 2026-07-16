@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manual regression burns 90 hours a release — Cale Maynard</title>
+  <meta name="description" content="Watch an automated test suite outrun a manual QA cycle, calculate your team's ROI, and see the break-even point. Built by Cale Maynard, Senior Automation Engineer (SDET).">
+  <meta property="og:title" content="A 2,800-test suite burns 90 hours a release when regression is manual.">
+  <meta property="og:description" content="Watch a simulated automated suite lap it, then calculate your own break-even. Interactive ROI story by Cale Maynard.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://automationwright.com/">
+  <meta property="og:image" content="https://automationwright.com/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://automationwright.com/og-card.png">
+  <link rel="canonical" href="https://automationwright.com/">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'><path d='M8 42 L20 36 L52 36 Q55 36 55 39 L55 42 Q55 44 52 44 L46 44 L45 48 L44 56 L51 64 Q52 65 51 66 L21 66 Q20 65 21 64 L28 56 L27 48 L26 44 L11 44 Q8 44 8 42 Z' fill='%2322D3EE'/><circle cx='45' cy='38' r='6' fill='%23FF7A2D'/></svg>">
+  <script>document.documentElement.classList.add("js");</script>
+  <link rel="stylesheet" href="styles.css?v=9">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand wordmark" href="index.html"><svg class="brand-mark" viewBox="0 0 72 72" fill="none" aria-hidden="true"><circle cx="46" cy="36" r="5.5" fill="#FF7A2D" opacity=".16"/><path d="M8 42 L20 36 L52 36 Q55 36 55 39 L55 42 Q55 44 52 44 L46 44 L45 48 L44 56 L51 64 Q52 65 51 66 L21 66 Q20 65 21 64 L28 56 L27 48 L26 44 L11 44 Q8 44 8 42 Z" fill="#22D3EE"/><circle cx="46" cy="35.5" r="2.3" fill="#FF7A2D"/><path d="M46 31 l0 -3 M49.5 33 l2.5 -1.8 M49.5 38 l3 .8" stroke="#FF7A2D" stroke-width="1.4" stroke-linecap="round"/><text x="30" y="26" font-family="ui-monospace,Consolas,monospace" font-size="11" fill="#22D3EE" font-weight="700">&lt;/&gt;</text><text x="40" y="13" font-family="ui-monospace,Consolas,monospace" font-size="8" fill="#22D3EE" font-weight="700" opacity=".5">{ }</text><path d="M53 24 l3 3 l6.5 -7" stroke="#00E676" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>automation<span class="wm-wright">wright</span><span class="tm">™</span></a>
+    <nav class="site-nav" aria-label="Site">
+      <a href="work.html">work</a>
+      <a href="about.html">about</a>
+    </nav>
+    <a class="btn btn-primary btn-sm cta" href="mailto:cale@automationwright.com?subject=QA%20Automation%20%E2%80%94%20let%27s%20talk">Let's talk automation</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============ 1. HERO + LIVE TEST RUNNER ============ -->
+  <section class="hero" id="hero">
+    <span class="eyebrow">// automation done <span class="sc-wright">wright</span></span>
+    <h1 class="hero-headline">A 2,800-test suite burns <span class="accent">90&nbsp;hours</span> a release when regression is manual.</h1>
+    <p class="hero-sub">Watch an automated suite lap yours in <span class="accent-green mono" id="hero-runtime">28 seconds</span> — below.</p>
+    <div class="hero-ctas">
+      <a class="btn btn-primary cta" href="mailto:cale@automationwright.com?subject=QA%20Automation%20%E2%80%94%20let%27s%20talk">Let's talk automation</a>
+      <a class="link-quiet" href="#calculator">or calculate your savings ↓</a>
+    </div>
+
+    <div class="terminal card" id="runner" role="group" aria-label="Simulated automated test run">
+      <div class="terminal-bar">
+        <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
+        <span class="terminal-title mono">npx playwright test — regression suite</span>
+        <span class="sim-badge mono" title="A real run of this size takes ~30 minutes; the demo is compressed.">simulated · sped up</span>
+        <button class="mute-btn mono" id="mute-btn" aria-pressed="false" aria-label="Toggle pass chime"><span class="mute-icon" aria-hidden="true">🔇</span></button>
+      </div>
+      <div class="terminal-body mono" id="runner-log" aria-live="off"></div>
+      <span class="visually-hidden" id="runner-announce" role="status" aria-live="polite"></span>
+      <div class="terminal-status mono">
+        <span id="runner-counter" class="accent-green">0 / 500 passed</span>
+        <span id="runner-timer">0.0s</span>
+        <button class="replay-btn mono" id="replay-btn" hidden>↻ replay</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. PERSONALIZATION ============ -->
+  <section class="personalize band" id="personalize">
+    <h2>Make every number on this page <span class="accent">yours</span></h2>
+    <p class="section-sub">Set your team's reality — every number below responds. A bigger suite even pays back <em>faster</em>, spreading the one-time framework build over more tests. (Your hourly rate scales the dollars, not the timing.) Totals are whole-team hours and dollars.</p>
+    <form class="inputs-grid" id="inputs-form">
+      <label>QA engineers
+        <input type="number" id="in-team" value="3" min="1" max="100" inputmode="numeric">
+      </label>
+      <label>Avg hourly rate ($)
+        <input type="number" id="in-rate" value="50" min="10" max="500" inputmode="numeric">
+      </label>
+      <label>Releases / month
+        <input type="number" id="in-releases" value="4" min="1" max="60" inputmode="numeric">
+      </label>
+      <label>Test cases
+        <input type="number" id="in-cases" value="500" min="20" max="20000" inputmode="numeric">
+      </label>
+      <label class="workload-cell">
+        <span class="wl-toggle" role="group" aria-label="How you enter your manual workload">
+          <button type="button" class="wl-btn" data-mode="hrs" aria-pressed="true">regression hrs</button>
+          <button type="button" class="wl-btn" data-mode="min" aria-pressed="false">min / test</button>
+        </span>
+        <input type="number" id="in-workload" value="17" min="1" max="400" step="1" inputmode="decimal" aria-label="Manual regression workload per release">
+      </label>
+    </form>
+    <p class="inputs-note mono">that's ≈ <span id="derived-alt">2 min/test</span>. A bigger suite pays back faster — it spreads the one-time framework build over more tests.</p>
+  </section>
+
+  <!-- ============ 3. MANUAL PROCESS TIMELINE ============ -->
+  <section class="timeline-section" id="manual-timeline">
+    <h2>Where the hours actually go</h2>
+    <p class="section-sub">A single manual regression cycle, step by step.</p>
+    <ol class="timeline">
+      <!-- SAMPLE DATA — industry-typical estimates for a ~500-case suite; refine later -->
+      <li class="timeline-step" data-step>
+        <div class="step-marker mono">01</div>
+        <div class="step-body">
+          <h3>Write &amp; maintain test cases</h3>
+          <p>Specs drift, cases rot. Someone reconciles them by hand.</p>
+          <span class="step-time mono">~5.9 hrs / release</span>
+        </div>
+      </li>
+      <li class="timeline-step" data-step>
+        <div class="step-marker mono">02</div>
+        <div class="step-body">
+          <h3>Execute manually</h3>
+          <p>Click, type, compare, repeat — <span class="stat-cases">500</span> cases, one pair of eyes at a time.</p>
+          <span class="step-time mono" id="step-exec-time">~7.9 hrs</span>
+        </div>
+      </li>
+      <li class="timeline-step" data-step>
+        <div class="step-marker mono">03</div>
+        <div class="step-body">
+          <h3>Log &amp; triage bugs</h3>
+          <p>Reproduce, screenshot, write steps, file, argue severity.</p>
+          <span class="step-time mono">~1.8 hrs</span>
+        </div>
+      </li>
+      <li class="timeline-step" data-step>
+        <div class="step-marker mono">04</div>
+        <div class="step-body">
+          <h3>Regression re-test</h3>
+          <p>Every fix risks a new break. Re-run the affected areas. Again.</p>
+          <span class="step-time mono">~2.3 hrs</span>
+        </div>
+      </li>
+    </ol>
+    <p class="timeline-total mono">Total: <span class="stat-hours-release accent">18 hrs</span> per release · <span class="stat-hours-month accent">72 hrs</span> per month</p>
+  </section>
+
+  <!-- ============ 4. MANUAL VS AUTOMATED RACE ============ -->
+  <section class="race-section band" id="race">
+    <h2>Same suite. Same clock. <span class="accent">Different century.</span></h2>
+    <p class="section-sub">One regression cycle, manual vs automated — the automated lane keeps lapping.</p>
+    <div class="race card" id="race-track">
+      <div class="lane">
+        <div class="lane-label"><span>👤 Manual</span><span class="mono" id="manual-lane-status">test 0 of <span class="stat-cases">500</span></span></div>
+        <div class="bar-track"><div class="bar bar-manual" id="manual-bar"></div></div>
+      </div>
+      <div class="lane">
+        <div class="lane-label"><span>🤖 Automated</span><span class="mono accent-green" id="auto-lane-status">idle</span></div>
+        <div class="bar-track"><div class="bar bar-auto" id="auto-bar"></div></div>
+      </div>
+      <p class="race-caption mono" id="race-caption">press play — or just scroll, it starts itself</p>
+    </div>
+  </section>
+
+  <!-- ============ 5. SCROLL-DRIVEN CI/CD PIPELINE ============ -->
+  <section class="pipeline-section" id="pipeline">
+    <div class="pipeline-sticky">
+      <h2>Testing that lives <span class="accent">inside the pipeline</span></h2>
+      <div class="pipeline card">
+        <div class="pipe-stage" data-stage="0"><span class="pipe-icon">⌥</span><span class="pipe-name mono">commit</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-stage" data-stage="1"><span class="pipe-icon">⚙</span><span class="pipe-name mono">build</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-stage" data-stage="2"><span class="pipe-icon">✓</span><span class="pipe-name mono">test</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-stage" data-stage="3"><span class="pipe-icon">▲</span><span class="pipe-name mono">deploy</span></div>
+      </div>
+      <p class="pipe-annotation" id="pipe-annotation" aria-live="polite">Scroll to walk the pipeline.</p>
+    </div>
+    <!-- sentinels that drive the sticky pipeline; each carries a visible fact card -->
+    <div class="pipe-sentinel" data-annotation="A developer pushes code. Nothing is asked of QA — the suite is already waiting." data-stage="0">
+      <div class="pipe-fact card">
+        <span class="pipe-fact-stage mono">01 · commit</span>
+        <p>Testing triggers on <strong>every push</strong> — not on a test plan someone has to remember to run.</p>
+      </div>
+    </div>
+    <div class="pipe-sentinel" data-annotation="CI builds the app. The same build that ships is the build that gets tested." data-stage="1">
+      <div class="pipe-fact card">
+        <span class="pipe-fact-stage mono">02 · build</span>
+        <p>The artifact that gets tested is <strong>the artifact that ships</strong>. No "it worked in staging."</p>
+      </div>
+    </div>
+    <div class="pipe-sentinel" data-annotation="The full regression suite runs on every single build — not once per release. Failures block the merge, with traces and screenshots attached." data-stage="2">
+      <div class="pipe-fact card">
+        <span class="pipe-fact-stage mono">03 · test</span>
+        <p><span class="stat-cases">500</span> tests, run in parallel, on <strong>every build</strong>. A failure blocks the merge — with a trace, screenshots, and the exact commit attached.</p>
+      </div>
+    </div>
+    <div class="pipe-sentinel" data-annotation="Green pipeline, deployed with confidence. Release day stops being an event." data-stage="3">
+      <div class="pipe-fact card">
+        <span class="pipe-fact-stage mono">04 · deploy</span>
+        <p>Release day becomes <strong>a merge, not a weekend</strong>. 47% of teams postpone releases over manual-testing bottlenecks — this is the fix.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. USE-CASE BENTO GRID ============ -->
+  <section class="bento-section band" id="use-cases">
+    <h2>Where automation pays first</h2>
+    <p class="section-sub">Manual time vs automated time, for the coverage that earns its keep soonest.</p>
+    <!-- SAMPLE DATA — industry-typical figures, refine per engagement -->
+    <div class="bento">
+      <div class="bento-card card bento-lg">
+        <span class="bento-title">Regression testing</span>
+        <p>The full safety net, every release.</p>
+        <div class="bento-compare mono"><span class="bc-manual">manual 18 hrs</span><span class="bc-auto">automated 30 min</span></div>
+      </div>
+      <div class="bento-card card">
+        <span class="bento-title">Cross-browser</span>
+        <p>4 browsers ≠ 4× the work — run them in parallel.</p>
+        <div class="bento-compare mono"><span class="bc-manual">manual 64 hrs</span><span class="bc-auto">automated 25 min</span></div>
+      </div>
+      <div class="bento-card card">
+        <span class="bento-title">API testing</span>
+        <p>Contract checks under the UI — where bugs are cheap to catch.</p>
+        <div class="bento-compare mono"><span class="bc-manual">manual 6 hrs</span><span class="bc-auto">automated 90 sec</span></div>
+      </div>
+      <div class="bento-card card">
+        <span class="bento-title">Smoke tests</span>
+        <p>2 hrs × 20 builds/month = 40 hrs. Automated: ~1 hr total.</p>
+        <div class="bento-compare mono"><span class="bc-manual">manual 40 hrs/mo</span><span class="bc-auto">automated ~1 hr/mo</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. BREAK-EVEN CHART ============ -->
+  <section class="chart-section" id="break-even">
+    <h2>The honest chart: automation <span class="accent">isn't free</span></h2>
+    <p class="section-sub">Upfront scripting costs real weeks. Maintenance runs 10–20% ongoing — we model 17%, the upper-middle of that range. Here's when it pays back anyway, with your numbers.</p>
+    <div class="card chart-card">
+      <svg id="be-chart" viewBox="0 0 720 360" role="img" aria-label="Cumulative cost of manual vs automated testing across releases, showing the break-even point"></svg>
+      <div class="chart-tip mono" id="be-tip" hidden></div>
+      <div class="chart-legend mono">
+        <span class="lg-manual">— manual (cumulative)</span>
+        <span class="lg-auto">— automated (upfront + maintenance)</span>
+      </div>
+      <p class="chart-callout mono" id="be-callout"></p>
+    </div>
+  </section>
+
+  <!-- ============ 8. ROI CALCULATOR ============ -->
+  <section class="calc-section band" id="calculator">
+    <h2>Your annual number</h2>
+    <p class="section-sub">Pre-filled from your inputs above. Deliberately conservative: only <strong id="calc-pct-label">80%</strong> of the suite is worth automating, scripting each automatable case is a real one-time investment (~30 min), and a <strong>17% ongoing maintenance tax</strong> comes off the top. These are whole-team hours and dollars — split the upfront across your engineers and it lands sooner.</p>
+    <div class="calc card">
+      <div class="calc-controls">
+        <label class="mono">% of suite automated <span id="pct-val">80%</span>
+          <input type="range" id="in-pct" min="40" max="95" value="80" step="5">
+        </label>
+      </div>
+      <div class="calc-results">
+        <div class="result-tile">
+          <span class="result-num accent" id="res-hours">—</span>
+          <span class="result-label">hours reclaimed / year</span>
+        </div>
+        <div class="result-tile">
+          <span class="result-num accent" id="res-cost">—</span>
+          <span class="result-label">cost recovered / year</span>
+        </div>
+      </div>
+      <p class="equivalents" id="res-equiv"><!-- humanized equivalents injected --></p>
+    </div>
+  </section>
+
+  <!-- ============ 9. WHILE YOU'VE BEEN READING ============ -->
+  <section class="ticker-section" id="ticker">
+    <p class="ticker mono">In the <span id="tick-seconds" class="accent">0 seconds</span> you've been on this page, a manual tester finished
+      <span id="tick-manual" class="tick-num">0</span> test case<span id="tick-manual-s">s</span>.
+      An automated suite ran <span id="tick-auto" class="tick-num accent-green">0</span>.</p>
+  </section>
+
+  <!-- ============ WHO BUILT THIS (credibility bridge -> About/Work) ============ -->
+  <section class="builder-section band" id="builder">
+    <h2>Who builds this</h2>
+    <div class="builder card">
+      <div class="builder-text">
+        <p><strong>Cale Maynard</strong> — Senior Automation Engineer (SDET), 10+ years. I led a Selenium → Playwright migration (<span class="mono accent">35%</span> faster regression), authored <span class="mono accent">5,000+</span> tests, and build agentic AI pipelines on the side.</p>
+        <p class="builder-note">This page is itself the demo: vanilla JS, zero dependencies, no tracking, under a second to load — and covered by its own Playwright suite. View source.</p>
+        <p class="builder-links mono"><a href="work.html">see the work →</a> <a href="about.html">the full story →</a></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10. CLOSING CTA ============ -->
+  <section class="closing" id="closing">
+    <h2 class="closing-stat">That's <span class="accent" id="closing-hours">—</span> hours back, every year.</h2>
+    <p class="section-sub">Happy to talk through what your suite would actually take.</p>
+    <a class="btn btn-primary btn-lg cta" href="mailto:cale@automationwright.com?subject=QA%20Automation%20%E2%80%94%20let%27s%20talk">Let's talk automation</a>
+    <p class="closing-alt"><a class="link-quiet" href="https://www.linkedin.com/in/cale-maynard" rel="me noopener" target="_blank">or find me on LinkedIn →</a></p>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <p class="mono slogan-comment">// automation done <span class="sc-wright">wright</span></p>
+  <p class="mono footer-links"><a href="work.html">work</a> · <a href="about.html">about</a> · <a href="mailto:cale@automationwright.com">email</a> · <a href="https://www.linkedin.com/in/cale-maynard" rel="me noopener" target="_blank">LinkedIn</a></p>
+  <p class="mono">© <span id="yr">2026</span> Cale Maynard · Automation Wright</p>
+  <p class="mono footer-fineprint">All timing figures are illustrative industry-typical estimates; your ROI inputs stay in your browser — nothing is collected. Playwright, Azure DevOps, GitHub, and Cloudflare are trademarks of their respective owners.</p>
+</footer>
+
+<script src="app.js?v=5" defer></script>
+</body>
+</html>

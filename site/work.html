@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Work — Automation Wright</title>
+  <meta name="description" content="Case studies: an autonomous AI trading pipeline, an enterprise Selenium-to-Playwright migration, and an interactive ROI site tested by its own Playwright suite.">
+  <meta property="og:title" content="Built, not advised — Automation Wright case studies">
+  <meta property="og:description" content="An autonomous AI pipeline, a 5,000-test framework migration, and a site that tests itself.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://automationwright.com/og-card.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://automationwright.com/work.html">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'><path d='M8 42 L20 36 L52 36 Q55 36 55 39 L55 42 Q55 44 52 44 L46 44 L45 48 L44 56 L51 64 Q52 65 51 66 L21 66 Q20 65 21 64 L28 56 L27 48 L26 44 L11 44 Q8 44 8 42 Z' fill='%2322D3EE'/><circle cx='45' cy='38' r='6' fill='%23FF7A2D'/></svg>">
+  <link rel="stylesheet" href="styles.css?v=9">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand wordmark" href="index.html"><svg class="brand-mark" viewBox="0 0 72 72" fill="none" aria-hidden="true"><circle cx="46" cy="36" r="5.5" fill="#FF7A2D" opacity=".16"/><path d="M8 42 L20 36 L52 36 Q55 36 55 39 L55 42 Q55 44 52 44 L46 44 L45 48 L44 56 L51 64 Q52 65 51 66 L21 66 Q20 65 21 64 L28 56 L27 48 L26 44 L11 44 Q8 44 8 42 Z" fill="#22D3EE"/><circle cx="46" cy="35.5" r="2.3" fill="#FF7A2D"/><path d="M46 31 l0 -3 M49.5 33 l2.5 -1.8 M49.5 38 l3 .8" stroke="#FF7A2D" stroke-width="1.4" stroke-linecap="round"/><text x="30" y="26" font-family="ui-monospace,Consolas,monospace" font-size="11" fill="#22D3EE" font-weight="700">&lt;/&gt;</text><text x="40" y="13" font-family="ui-monospace,Consolas,monospace" font-size="8" fill="#22D3EE" font-weight="700" opacity=".5">{ }</text><path d="M53 24 l3 3 l6.5 -7" stroke="#00E676" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>automation<span class="wm-wright">wright</span><span class="tm">™</span></a>
+    <nav class="site-nav" aria-label="Site">
+      <a href="work.html" aria-current="page">work</a>
+      <a href="about.html">about</a>
+    </nav>
+    <a class="btn btn-primary btn-sm cta" href="mailto:cale@automationwright.com?subject=QA%20Automation%20%E2%80%94%20let%27s%20talk">Let's talk automation</a>
+  </div>
+</header>
+
+<main>
+
+  <section class="page-hero">
+    <span class="eyebrow">// built, not advised</span>
+    <h1>Systems that run without me standing next to them.</h1>
+    <p class="section-sub">Three builds — one you can use right now, one running unattended in production, one described but not shown, because employer code stays the employer's. Every claim below is either demonstrable or plainly labeled.</p>
+  </section>
+
+  <!-- ============ CASE 1: AI TRADING PIPELINE ============ -->
+  <section class="case-study" id="ai-pipeline">
+    <span class="eyebrow">// case study 01</span>
+    <h2>Autonomous AI trading pipeline</h2>
+    <p class="cs-meta">Personal project · running unattended since June 2026</p>
+    <p class="cs-callout mono">An example of how I build — a personal project shown for its engineering. Not a product, and not a trading, investment, or financial service I offer.</p>
+
+    <div class="cs-block">
+      <span class="cs-label">problem</span>
+      <div>
+        <p>Could an AI agent run a disciplined, rules-based research-and-trading process entirely unattended — without a human babysitting it, and <strong>without any ability to hide what it did</strong>? Most "AI agent" demos run once, supervised, on a good day. This one had to wake itself up on schedule, do real multi-step work, and leave a paper trail a skeptic could audit.</p>
+      </div>
+    </div>
+
+    <div class="cs-block">
+      <span class="cs-label">build</span>
+      <div>
+        <div class="flow card" role="img" aria-label="Architecture: scheduled triggers on Cloudflare Workers dispatch GitHub Actions workflows, which run a Claude-powered agent that reads a versioned strategy spec, acts through a brokerage API, and writes every decision back to git with notifications to a task tracker">
+          <div class="flow-node"><span class="fn-name">cron dispatch</span><span class="fn-sub">Cloudflare Workers — DST-aware schedules</span></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node"><span class="fn-name">CI runner</span><span class="fn-sub">GitHub Actions — one-shot, idempotent</span></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node"><span class="fn-name">AI agent</span><span class="fn-sub">Claude — reads a versioned strategy spec</span></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node"><span class="fn-name">broker API</span><span class="fn-sub">paper account, hard-locked</span></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node flow-side"><span class="fn-name">audit trail</span><span class="fn-sub">every decision committed to git + notification sent</span></div>
+        </div>
+        <p>Six scheduled routines (pre-market, midday, close, weekly review, discovery, verdicts) each run as a one-shot agent with a written spec, hard rules it cannot override, and a requirement to commit its full reasoning to a git journal before it finishes. Strategy changes are <strong>human-gated</strong> — the agent proposes, a person approves, git records.</p>
+      </div>
+    </div>
+
+    <div class="cs-block">
+      <span class="cs-label">practices</span>
+      <div class="practices">
+        <div class="practice card"><span class="p-name">idempotent one-shot runs</span><p>Every routine can crash and re-run without double-trading or corrupting state.</p></div>
+        <div class="practice card"><span class="p-name">git as audit log</span><p>Decisions, reasoning, and outcomes are committed — the system cannot misremember what it did.</p></div>
+        <div class="practice card"><span class="p-name">human approval gates</span><p>The agent cannot change its own rules. Proposals require sign-off; the change history is versioned.</p></div>
+        <div class="practice card"><span class="p-name">paper-trading double-locks</span><p>Two independent flags must both flip before real money is possible. Neither has flipped.</p></div>
+        <div class="practice card"><span class="p-name">observable by default</span><p>Every run leaves a log and pushes a notification — silence is itself an alert.</p></div>
+        <div class="practice card"><span class="p-name">failure-tested</span><p>Cron drift, API outages, and mid-run crashes have all happened — and been absorbed by design, not luck.</p></div>
+      </div>
+    </div>
+
+    <div class="cs-block">
+      <span class="cs-label">result</span>
+      <div>
+        <p>Running unattended daily for over a month: every decision timestamped, versioned, and auditable. Deliberately paper-only while the strategy accumulates a statistically honest sample — <strong>the engineering discipline is the demonstration here, not the returns</strong>. That's the same discipline I bring to client automation.</p>
+        <div class="stack-chips" aria-label="Technology used">
+          <span class="chip">Claude API</span><span class="chip">GitHub Actions</span><span class="chip">Cloudflare Workers</span><span class="chip">Python</span><span class="chip">REST APIs</span><span class="chip">git</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CASE 2: FRAMEWORK MIGRATION ============ -->
+  <section class="case-study" id="migration">
+    <span class="eyebrow">// case study 02</span>
+    <h2>Selenium → Playwright migration, enterprise scale</h2>
+    <p class="cs-meta">Day job · enterprise assessment platform · <span class="cs-note">described, not shown — employer code stays the employer's</span></p>
+
+    <div class="cs-block">
+      <span class="cs-label">problem</span>
+      <div><p>An aging Selenium suite: slow regression cycles, brittle waits, flaky runs that trained the team to distrust red builds — the point where automation quietly stops paying for itself.</p></div>
+    </div>
+
+    <div class="cs-block">
+      <span class="cs-label">build</span>
+      <div><p>Designed and built a Playwright framework from the ground up — resilient locators, auto-waiting, database-driven validation (Playwright + SQL Server) that checks the data behind the UI, wired into Azure DevOps pipelines so release-readiness checks run on every build. Authored 5,000+ automated tests; mentored the engineers who run it today.</p></div>
+    </div>
+
+    <div class="cs-block">
+      <span class="cs-label">result</span>
+      <div>
+        <p>Regression cycle time down <strong>35%+</strong>. Manual testing effort down <strong>~40%</strong>. Suites exceeding <strong>1,200 tests</strong> running in CI. When a test fails now, the team trusts it — and I isolate the defect to the exact commit.</p>
+        <div class="stack-chips" aria-label="Technology used">
+          <span class="chip">Playwright</span><span class="chip">JavaScript</span><span class="chip">Azure DevOps</span><span class="chip">SQL Server</span><span class="chip">CI/CD</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CASE 3: THIS SITE ============ -->
+  <section class="case-study" id="this-site">
+    <span class="eyebrow">// case study 03</span>
+    <h2>This site — an ROI argument you can poke at</h2>
+    <p class="cs-meta">You're inside the demo right now</p>
+
+    <div class="cs-block">
+      <span class="cs-label">problem</span>
+      <div><p>Conversations about automation ROI run on vibes. Skeptics have been burned by vendor math that hides the upfront cost; believers can't show the payback curve. Both deserve numbers they can argue with.</p></div>
+    </div>
+
+    <div class="cs-block">
+      <span class="cs-label">build</span>
+      <div><p>An <a class="link-quiet" href="index.html">interactive single page</a> where your team's real inputs drive every number — a simulated suite run, a manual-vs-automated race, and a break-even chart that models the scripting cost and a 17% maintenance tax against the savings. Vanilla JavaScript, zero dependencies, no tracking, loads in under a second.</p></div>
+    </div>
+
+    <div class="cs-block">
+      <span class="cs-label">result</span>
+      <div>
+        <p>The site about test automation is covered by its own Playwright suite — <strong>26 checks</strong>, including the ROI math itself, pinned to hand-computed expected values. View source; that's the point.</p>
+        <div class="stack-chips" aria-label="Technology used">
+          <span class="chip">JavaScript</span><span class="chip">Playwright</span><span class="chip">SVG</span><span class="chip">Cloudflare Pages</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CTA ============ -->
+  <section class="closing">
+    <h2 class="closing-stat">That's the kind of problem <span class="accent">I like.</span></h2>
+    <p class="section-sub">Test automation, CI/CD, AI systems that have to prove themselves. If you're wrestling with one, I'd like to hear about it.</p>
+    <a class="btn btn-primary btn-lg cta" href="mailto:cale@automationwright.com?subject=QA%20Automation%20%E2%80%94%20let%27s%20talk">Let's talk automation</a>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <p class="mono slogan-comment">// automation done <span class="sc-wright">wright</span></p>
+  <p class="mono footer-links"><a href="work.html">work</a> · <a href="about.html">about</a> · <a href="mailto:cale@automationwright.com">email</a> · <a href="https://www.linkedin.com/in/cale-maynard" rel="me noopener" target="_blank">LinkedIn</a></p>
+  <p class="mono">© 2026 Cale Maynard · Automation Wright</p>
+  <p class="mono footer-fineprint">Playwright, Azure DevOps, GitHub, Cloudflare, and Claude are trademarks of their respective owners.</p>
+</footer>
+
+</body>
+</html>

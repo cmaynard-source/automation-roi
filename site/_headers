@@ -1,0 +1,8 @@
+# Make JS/CSS revalidate on every load (ETag -> 304 when unchanged, fresh when changed).
+# Without this, Cloudflare Pages caches assets for 4h while HTML revalidates immediately,
+# so a deploy can pair NEW html with OLD js -> the script throws on a missing element and
+# the whole page breaks. Revalidation keeps html + assets always consistent.
+/app.js
+  Cache-Control: public, max-age=0, must-revalidate
+/styles.css
+  Cache-Control: public, max-age=0, must-revalidate
